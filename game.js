@@ -354,6 +354,9 @@ function finish() {
     <p class="question">نتيجتك <strong id="score">${arabicNumber.format(score)}</strong> من ١٠٠</p>
     <p>👩🏻‍🎓 الطالبة: <strong>${escapeHtml(studentName)}</strong></p>
     <p>النجوم ${arabicNumber.format(stars)} من ٣</p>
+    <details style="margin:12px auto;text-align:right;max-width:650px"><summary style="cursor:pointer;font-weight:900">📋 عرض إجاباتي وتقييمي</summary>
+      <ol style="line-height:2;text-align:right">${answerLog.map(r => '<li><strong>' + escapeHtml(r[0]) + '</strong><div>إجابتي: '+escapeHtml(r[1])+'</div><div>التقييم: '+escapeHtml(r[2])+'</div></li>').join('')}</ol>
+    </details>
     <div class="buttons">
       <button class="primary" id="replay">🔄 العبي من جديد</button>
       <button class="secondary" id="shareResult">📤 مشاركة النتيجة مع المعلمة</button>
