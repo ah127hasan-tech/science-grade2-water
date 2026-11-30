@@ -3,13 +3,9 @@
 const app = document.getElementById('app');
 const soundButton = document.getElementById('soundBtn');
 const arabicNumber = new Intl.NumberFormat('ar-SA-u-nu-arab');
-const praise = [
-  ['great', 'أحسنتِ يا بطلة!'],
-  ['wow', 'واو، ممتازة!'],
-  ['creative', 'مبدعة!'],
-  ['continue', 'استمري يا بطلة!'],
-];
-let studentName = ''; const answerLog = [];
+const praise = ['أحسنتِ يا بطلة!', 'واو، ممتازة!', 'مبدعة!', 'استمري يا بطلة!'];
+let studentName = '';
+const answerLog = [];
 let context;
 let effects;
 let soundOn = true;
@@ -62,7 +58,7 @@ function applause() {
   }
 }
 
-function playEffect(kind) {
+function playEffect(kind, count = 0) {
   if (!soundOn) return;
   unlockSound();
   if (!effects) return;
@@ -72,6 +68,8 @@ function playEffect(kind) {
   } else if (kind === 'error') {
     tone(250, 0, 0.15, 'triangle');
     tone(175, 0.13, 0.17, 'triangle');
+  } else if (kind === 'stars') {
+    [1047, 1319, 1568].slice(0, count).forEach((note, index) => tone(note, index * 0.15, 0.14));
   } else if (kind === 'finish') {
     [523, 659, 784, 1047].forEach((note, index) => tone(note, index * 0.09, 0.21));
     applause();
@@ -87,7 +85,7 @@ function feedback(kind, text) {
 }
 
 function celebrate(text) {
-  const [, words] = praise[praiseIndex++ % praise.length];
+  const words = praise[praiseIndex++ % praise.length];
   feedback('good', words + ' ' + text);
   playEffect('success');
 }
@@ -129,30 +127,43 @@ function home(focus = true) {
       <div class="hero-copy">
         <h1 class="section-title" tabindex="-1">مغامرة قطرة الماء</h1>
         <p>انطلقي مع قطرة الماء واجمعي النجوم في أربعة تحديات!</p>
-        <div style="margin-top:15px"><button class="primary" id="start">▶️ ابدئي المغامرة</button></div>
+        <form id="startForm" class="start-form" novalidate>
+          <label for="studentName">✏️ اسم الطالبة</label>
+          <input id="studentName" name="studentName" type="text" maxlength="70" autocomplete="name" placeholder="اكتبي اسمك هنا" value="${escapeHtml(studentName)}" aria-describedby="nameError" required>
+          <p id="nameError" role="alert"></p>
+          <button class="primary" id="start" type="submit">▶️ ابدئي المغامرة</button>
+        </form>
       </div>
     </section>
     <section class="card center">
       <h2 class="h2">كيف نلعب؟</h2>
       <p>اكتشفي المحيطات، وصنّفي الماء العذب والمالح، وأجيبي عن أسئلة سهلة عن الماء.</p>
-      <label for="studentName" style="display:block;margin:12px 0 6px;font-weight:900">✏️ اسم الطالبة</label>
-      <input id="studentName" type="text" maxlength="70" autocomplete="name" placeholder="اكتبي اسمك هنا" value="${escapeHtml(studentName)}" style="width:min(100%,410px);padding:14px;border:2px solid #8bcfe7;border-radius:14px;font-size:18px;text-align:right" required>
-      <p class="mini">تظهر بياناتك في تقرير النتائج الذي تختارين مشاركته مع المعلمة.</p>
-      <p id="nameError" role="alert" style="color:#b42318;font-weight:800"></p>
+      <p class="mini">يظهر اسمك في تقرير النتيجة. تقدرين تشاركينه مع المعلمة بعد إنهاء اللعبة.</p>
       <button class="secondary" id="homeSound"></button>
     </section>`, focus);
-  app.querySelector('#start').onclick = start;
+  const input = app.querySelector('#studentName');
+  const error = app.querySelector('#nameError');
+  app.querySelector('#startForm').onsubmit = event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (name.length < 2) {
+      error.textContent = 'اكتبي اسم الطالبة أولًا.';
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+    studentName = name;
+    start();
+  };
+  input.oninput = () => {
+    error.textContent = '';
+    input.removeAttribute('aria-invalid');
+  };
   app.querySelector('#homeSound').onclick = toggleSound;
   updateSoundButtons();
 }
 
 function start() {
-  const input = app.querySelector('#studentName');
-  if (input) {
-    const name = input.value.trim();
-    if (name.length < 2) { app.querySelector('#nameError').textContent = 'اكتبي اسم الطالبة أولًا.'; input.focus(); return; }
-    studentName = name;
-  }
   answerLog.length = 0;
   level = 0;
   score = 0;
@@ -209,7 +220,7 @@ function oceanGame() {
         celebrate('توجد معظم مياه الأرض في المحيطات، وماؤها مالح.');
       } else {
         button.classList.add('wrong');
-        answerLog.push(['أين توجد معظم مياه الأرض؟',button.textContent.trim(),'خطأ – الصحيح المحيطات']);
+        answerLog.push(['أين توجد معظم مياه الأرض؟',button.lastChild.textContent.trim(),'خطأ – الصحيح المحيطات']);
         mistake('الإجابة الصحيحة هي المحيطات. فيها معظم مياه الأرض.');
       }
       enableNext();
@@ -289,11 +300,11 @@ function flowGame() {
     const good = button.dataset.flow === '0';
     buttons[0].classList.add('correct');
     if (!good) button.classList.add('wrong');
-    answerLog.push(['أين يجري الماء بعد ذوبان الثلج؟',button.textContent.trim(),good?'صحيحة':'خطأ – الصحيح الأنهار والجداول']);
+    answerLog.push(['أين يجري الماء بعد ذوبان الثلج؟',button.lastChild.textContent.trim(),good?'صحيحة':'خطأ – الصحيح الأنهار والجداول']);
     if (good) { score += 25; celebrate('صحيح! يجري الماء في الأنهار والجداول.'); }
     else mistake('الإجابة الصحيحة: في الأنهار والجداول.');
     enableNext();
-  }));
+  });
 }
 
 function needsGame() {
@@ -345,8 +356,9 @@ function needsGame() {
 }
 
 function finish() {
-  playEffect('finish');
   const stars = score >= 90 ? 3 : score >= 60 ? 2 : score > 0 ? 1 : 0;
+  playEffect('finish');
+  playEffect('stars', stars);
   show(`<section class="card results">
     <div class="confetti" aria-hidden="true">🎉 🎊 🎉</div>
     <div class="stars" aria-hidden="true">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
@@ -354,8 +366,8 @@ function finish() {
     <p class="question">نتيجتك <strong id="score">${arabicNumber.format(score)}</strong> من ١٠٠</p>
     <p>👩🏻‍🎓 الطالبة: <strong>${escapeHtml(studentName)}</strong></p>
     <p>النجوم ${arabicNumber.format(stars)} من ٣</p>
-    <details style="margin:12px auto;text-align:right;max-width:650px"><summary style="cursor:pointer;font-weight:900">📋 عرض إجاباتي وتقييمي</summary>
-      <ol style="line-height:2;text-align:right">${answerLog.map(r => '<li><strong>' + escapeHtml(r[0]) + '</strong><div>إجابتي: '+escapeHtml(r[1])+'</div><div>التقييم: '+escapeHtml(r[2])+'</div></li>').join('')}</ol>
+    <details class="report-details" open><summary style="cursor:pointer;font-weight:900">📋 عرض إجاباتي وتقييمي</summary>
+      <ol>${answerLog.map(r => '<li><strong>' + escapeHtml(r[0]) + '</strong><div>إجابتي: '+escapeHtml(r[1])+'</div><div>التقييم: '+escapeHtml(r[2])+'</div></li>').join('')}</ol>
     </details>
     <div class="buttons">
       <button class="primary" id="replay">🔄 العبي من جديد</button>
@@ -364,12 +376,20 @@ function finish() {
       <button class="secondary" id="printResult">🖨️ طباعة أو حفظ PDF</button>
       <button class="secondary" id="backHome">🏠 الرئيسية</button>
     </div>
+    <p id="resultStatus" class="mini" role="status"></p>
+    <div class="manual-copy" id="manualCopy" hidden>
+      <label for="reportText">حددي نص التقرير وانسخيه</label>
+      <textarea dir="rtl" id="reportText" rows="8" readonly></textarea>
+    </div>
   </section>`);
   app.querySelector('#replay').onclick = start;
   app.querySelector('#backHome').onclick = () => home();
   app.querySelector('#shareResult').onclick = shareResult;
   app.querySelector('#copyResult').onclick = copyResult;
-  app.querySelector('#printResult').onclick = () => window.print();
+  app.querySelector('#printResult').onclick = () => {
+    app.querySelector('.report-details').open = true;
+    window.print();
+  };
 }
 
 function escapeHtml(value) {
@@ -380,17 +400,36 @@ function resultText() {
   return '💧 نتيجة مغامرة قطرة الماء\nالطالبة: ' + studentName + '\nالصف: الثاني الابتدائي\nالدرجة: ' + score + ' / 100\nالتاريخ: ' + new Date().toLocaleDateString('ar-SA') + '\n\nالإجابات:\n' + details + '\n\nرابط اللعبة: ' + window.location.href;
 }
 async function shareResult() {
-  const text = resultText();
-  if (navigator.share) {
-    try { await navigator.share({title:'نتيجة مغامرة قطرة الماء',text}); return; }
-    catch(err) { if (err.name === 'AbortError') return; }
+  const status = app.querySelector('#resultStatus');
+  status.textContent = '';
+  const payload = {title: 'نتيجة مغامرة قطرة الماء', text: resultText()};
+  try {
+    if (typeof navigator.share === 'function' && (!navigator.canShare || navigator.canShare(payload))) {
+      await navigator.share(payload);
+      return;
+    }
+  } catch (error) {
+    if (error.name === 'AbortError') return;
   }
-  await copyResult();
+  status.textContent = 'قائمة المشاركة غير متاحة الآن. اضغطي «نسخ النتيجة» والصقيها في محادثة المعلمة.';
 }
+
 async function copyResult() {
   const text = resultText();
-  try { await navigator.clipboard.writeText(text); alert('تم نسخ التقرير. افتحي واتساب والصقيه في محادثة المعلمة.'); }
-  catch { window.prompt('انسخي التقرير التالي ثم أرسليه للمعلمة:',text); }
+  const status = app.querySelector('#resultStatus');
+  const manual = app.querySelector('#manualCopy');
+  try {
+    await navigator.clipboard.writeText(text);
+    manual.hidden = true;
+    status.textContent = 'تم نسخ التقرير. الصقيه في محادثة المعلمة.';
+  } catch {
+    const field = manual.querySelector('textarea');
+    status.textContent = 'تقدرين تنسخين التقرير يدويًا من الخانة أدناه.';
+    manual.hidden = false;
+    field.value = text;
+    field.focus();
+    field.select();
+  }
 }
 
 soundButton.onclick = toggleSound;
